@@ -66,8 +66,8 @@ python build_paks.py --list
 
 这些源码经历了一次数据丢失，按现状恢复：
 
-- **带原始注释**（从文件恢复工具找回，且经结构校验与发布版字节码一致）：PeerGive / AimAssist / CrowdHide / GatherStats / HomeHelper / AutoWatch / NatureView
-- **反编译版**（由 `bank/` 预编译 pak 反编译恢复，逻辑与发布版一致，**原始注释无法恢复**；文件头有一行恢复说明）：其余 13 个模块 + 共享启动器 NRCLuaStateInit.lua
+- **带原始注释**（文件恢复工具找回 7 个 + 会话转录找回 1 个，均经结构校验与发布版字节码一致）：OwlTeleport / PeerGive / AimAssist / CrowdHide / GatherStats / HomeHelper / AutoWatch / NatureView
+- **反编译版**（由 `bank/` 预编译 pak 反编译恢复，逻辑与发布版一致，**原始注释无法恢复**；文件头有一行恢复说明）：其余 12 个模块 + 共享启动器 NRCLuaStateInit.lua
 
 ---
 
