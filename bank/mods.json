@@ -124,6 +124,82 @@
       ]
     },
     {
+      "id": "watermark",
+      "name": "去水印",
+      "files": [
+        "美化mod_998_P.pak"
+      ],
+      "group": "",
+      "def": true,
+      "tag": "便捷类",
+      "keys": "常驻生效,无按键",
+      "desc": "隐藏游戏内置的水印与 UID 显示。",
+      "retiredFiles": [
+        "去水印_游戏内隐藏二维码以及uid_998_P.pak",
+        "去水印_998_P.pak"
+      ]
+    },
+    {
+      "id": "fadeoff",
+      "name": "去虚化",
+      "files": [
+        "高清mod_999_P.pak"
+      ],
+      "group": "",
+      "def": false,
+      "tag": "便捷类",
+      "keys": "常驻生效,无按键",
+      "desc": "去掉相机贴近/低角度时人物与衣服的虚化变透明(10-15更新后虚化迁到Lua FadeComponent+相机管理器默认规则，v3直接不注册该规则)。",
+      "retiredFiles": [
+        "去虚化v2_999_P.pak",
+        "去虚化v3_999_P.pak"
+      ]
+    },
+    {
+      "id": "shoes",
+      "name": "鞋子模型换空",
+      "files": [
+        "袜子mod_998_P.pak"
+      ],
+      "def": true,
+      "tag": "外观类",
+      "keys": "常驻生效,无按键",
+      "desc": "所有鞋子的模型替换为空(不显示鞋子)。",
+      "retiredFiles": [
+        "全部鞋子模型换空_998_P.pak"
+      ]
+    },
+    {
+      "id": "barefoot",
+      "name": "光脚脚步声",
+      "files": [
+        "音效mod_998_P.pak"
+      ],
+      "group": "",
+      "def": true,
+      "tag": "外观类",
+      "keys": "常驻生效,无按键",
+      "desc": "脚步声换成光脚音效，配合\"鞋子模型换空\"使用。",
+      "retiredFiles": [
+        "全鞋光脚脚步声BNK_998_P.pak"
+      ]
+    },
+    {
+      "id": "oreflower",
+      "name": "花与矿15倍",
+      "files": [
+        "花园mod_999_P.pak"
+      ],
+      "group": "",
+      "def": false,
+      "tag": "花矿类",
+      "keys": "常驻生效,无按键",
+      "desc": "矿石与花朵采集物模型放大15倍，更远距离就能看到。",
+      "retiredFiles": [
+        "花与矿15倍_999_P.pak"
+      ]
+    },
+    {
       "id": "chess-sweep",
       "name": "龙棋士自动清场",
       "files": [
