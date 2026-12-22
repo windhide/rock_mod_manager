@@ -1,0 +1,13 @@
+# FlowerSweep 刷花种 config (mtime热重载; 注释必须独立成行, 值里不要写#)
+# ball= 专用球中文名或conf_id CSV优先级; 空=面板序号1
+ball=
+# rec_idx= 出球选项序号(星/碎片)
+rec_idx=1
+# escape_shiny= 1=炫彩逃出+暂停(按-继续); 0=照常打
+escape_shiny=1
+# escape_mut= 视为炫彩的mutation_type位值(MDT_SHINING=1/MDT_GLASS=8, 逗号分隔)
+escape_mut=1,8
+# max_catch= >0=捕捉数上限; 0=不限, 靠体力耗尽自动停
+max_catch=0
+# pace= fast|normal|slow 动作间隔倍率
+pace=normal

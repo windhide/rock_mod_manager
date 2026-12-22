@@ -1,0 +1,8 @@
+noenc=1
+fade=0
+crowd=0
+afk=0
+home_run=1796263372
+aim=0
+official=0
+chess=0

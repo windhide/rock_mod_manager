@@ -1,0 +1,22 @@
+# 好友纯挂机 (FriendAFK) 配置 — 游戏开着改约2秒热生效(改key除外, 需重进游戏)
+#
+# 大世界行为(开=自动):
+#   牵手邀请 → 自动接受
+#   求带带   → 自动接受, cancel_delay秒后自动取消牵手(只跟着跑腿不牵手)
+#   PVP对战邀请 → 永不自动接受(代码写死, 无开关)
+#
+# 战斗行为(开着+进了战斗):
+#   队友在场   → follow_fight=1 跟着打(每轮按伤害最高技能); 0=只观战不按
+#   队友逃跑   → follow_flee=1 我也马上逃(判据=服务器同步的玩家逃跑状态位)
+#   破壳战     → 壳在跟着打; 壳全破后 shell_juneng=1 只按聚能(当前宠没聚能技能就待机)
+#
+# 注意: 与ChessSweep(下棋mod)别同时开, 骰子战斗两边都会抢操作.
+
+#key=RightShift   # 热键引擎键名: 右Shift(用户11-07指定; 标点,./;/-+=全被占,
+                  # '/'和'实测不触发, Alt+数字不响应; 备用=PageUp/PageDown). 改这里需重进游戏
+pace=normal  # fast|normal|slow 战斗动作节奏
+cancel_delay=2.5  # 求带带接受后几秒取消牵手
+follow_fight=1
+follow_flee=1
+shell_juneng=1
+escape_to=20  # 逃跑操作超时秒(组队战可能禁逃, 超时放弃回归跟进)

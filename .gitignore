@@ -1,0 +1,15 @@
+# 构建产物
+build/
+dist/
+*.spec
+*.exe
+
+# Python
+__pycache__/
+*.pyc
+
+# 本地覆盖用资源副本 (build.py 优先级最高, 不进仓库)
+game_data/
+
+# 运行期产生的本地数据
+*.log

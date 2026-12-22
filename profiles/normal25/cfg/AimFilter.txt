@@ -1,0 +1,7 @@
+miss=5-8
+autoon=1
+hit_stop=3000
+charge=86-223
+gap=181-321
+range=80
+深蓝鲸

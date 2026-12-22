@@ -1,0 +1,3 @@
+bgfps=66
+bgw=0
+fg=0
