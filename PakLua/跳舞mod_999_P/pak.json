@@ -1,0 +1,15 @@
+{
+  "pak": "跳舞mod_999_P.pak",
+  "mod_id": "infomods-base",
+  "main": {
+    "file": "../NRCLuaStateInit.lua",
+    "inner": "NRC/Content/ScriptC/NRCLuaStateInit.luac"
+  },
+  "extra": [
+    {
+      "file": "InfoModsBase.lua",
+      "inner": "NRC/Content/ScriptC/RocoMods/InfoModsBase.luac"
+    }
+  ],
+  "init_extra": false
+}

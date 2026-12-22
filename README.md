@@ -126,6 +126,17 @@ python explore_server.py            # 需要 Python 3.10+，无第三方依赖
 
 不想自动开浏览器：先设置环境变量 `ROCO_NO_BROWSER=1` 再运行。
 
+### 改了 Lua 源码怎么重新打包 pak
+
+mod 的 Lua 源码在 `PakLua/`（一个 pak 一个文件夹，`pak.json` 描述打包方式）：
+
+```bash
+python PakLua/build_paks.py            # 编译全部 -> 覆盖 bank/ 并尝试装进游戏 mods/
+python PakLua/build_paks.py --only 撒花mod_999_P
+```
+
+⚠️ 编译依赖含密钥的私有工具链 `nrc_lua.py`（不随仓库分发，查找顺序见 `PakLua/README.md`）；没有工具链时直接用仓库里预编译好的 pak 即可。
+
 ### 方式三：自己构建 exe
 
 ```bash
@@ -172,6 +183,7 @@ rock_mod_manager/
 ├── build.py               PyInstaller 打包脚本
 ├── requirements.txt
 ├── bank/                  mod 库: mods.json 清单 + 25 个 .pak
+├── PakLua/                mod Lua 源码 (一个 pak 一个文件夹 + build_paks.py 打包脚本)
 ├── profiles/normal25/     默认档案: profile.json(mod 组合) + cfg/(配置文件快照)
 ├── pset/                  网页「预设」快照 (preset.json + preset_cfg/)
 ├── assets/                网页用头像与提示音
@@ -191,7 +203,7 @@ rock_mod_manager/
 
 ## 工作原理（简述）
 
-- mod 本体是 `.pak` 资源包，放进游戏 `Content/Paks/mods/` 后由游戏自身加载；管理器只负责复制 / 删除文件，**不修改游戏程序文件、不注入进程、不读写游戏内存**。
+- mod 本体是 `.pak` 资源包，放进游戏 `Content/Paks/mods/` 后由游戏自身加载；管理器只负责复制 / 删除文件，**不修改游戏程序文件、不注入进程、不读写游戏内存**。Lua 源码在 `PakLua/`，每个 pak 一个文件夹。
 - mod 与网页之间通过 `桌面\rocomods\` 下的文本文件交换数据（位置、背包快照、开关、配置），网页 10Hz 推送；开关类指令由 mod 每秒轮询配置文件生效。
 - 网页只监听本机回环地址，没有账号、没有服务器。
 
@@ -199,8 +211,7 @@ rock_mod_manager/
 
 ## 不包含的内容
 
-- 任何游戏逆向工具（解密、反编译、资源 / 配置提取）—— 本仓库没有任何这类代码。
-- mod 的 Lua 源码 —— 仓库只分发预编译 `.pak`。
+- 游戏字节码的编译 / 解密工具链与密钥 —— 不随仓库分发（源码见 `PakLua/build_paks.py` 的工具链查找说明）。
 
 ---
 

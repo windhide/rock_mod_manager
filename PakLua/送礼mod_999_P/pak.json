@@ -1,0 +1,10 @@
+{
+  "pak": "送礼mod_999_P.pak",
+  "mod_id": "peer-give",
+  "main": {
+    "file": "PeerGive.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/PeerGive.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

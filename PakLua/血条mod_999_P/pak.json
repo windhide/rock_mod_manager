@@ -1,0 +1,10 @@
+{
+  "pak": "血条mod_999_P.pak",
+  "mod_id": "enemyhp",
+  "main": {
+    "file": "EnemyHP.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/EnemyHP.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

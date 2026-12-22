@@ -1,0 +1,10 @@
+{
+  "pak": "采集mod_999_P.pak",
+  "mod_id": "gathermap",
+  "main": {
+    "file": "GatherMap.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/GatherMap.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

@@ -1,0 +1,10 @@
+{
+  "pak": "种花mod_999_P.pak",
+  "mod_id": "flower-sweep",
+  "main": {
+    "file": "FlowerSweep.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/FlowerSweep.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

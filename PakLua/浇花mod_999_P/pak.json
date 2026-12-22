@@ -1,0 +1,10 @@
+{
+  "pak": "浇花mod_999_P.pak",
+  "mod_id": "homehelper",
+  "main": {
+    "file": "HomeHelper.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/HomeHelper.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

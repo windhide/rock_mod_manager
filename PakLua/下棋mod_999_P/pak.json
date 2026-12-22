@@ -1,0 +1,10 @@
+{
+  "pak": "下棋mod_999_P.pak",
+  "mod_id": "chess-sweep",
+  "main": {
+    "file": "ChessSweep.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/ChessSweep.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

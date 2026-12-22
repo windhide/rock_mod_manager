@@ -1,0 +1,10 @@
+{
+  "pak": "跳房子mod_999_P.pak",
+  "mod_id": "fpsmon",
+  "main": {
+    "file": "FPSMonitor.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/FPSMonitor.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

@@ -11,5 +11,10 @@ __pycache__/
 # 本地覆盖用资源副本 (build.py 优先级最高, 不进仓库)
 game_data/
 
+# 私有编译工具链与产物 (含密钥, 勿上传)
+PakLua/_private/
+PakLua/_out/
+PakLua/_decompiled/
+
 # 运行期产生的本地数据
 *.log

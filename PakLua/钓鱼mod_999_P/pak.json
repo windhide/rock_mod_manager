@@ -1,0 +1,10 @@
+{
+  "pak": "钓鱼mod_999_P.pak",
+  "mod_id": "exploremap",
+  "main": {
+    "file": "ExploreMap.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/ExploreMap.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

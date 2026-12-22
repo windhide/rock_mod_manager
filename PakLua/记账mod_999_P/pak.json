@@ -1,0 +1,10 @@
+{
+  "pak": "记账mod_999_P.pak",
+  "mod_id": "gatherstats",
+  "main": {
+    "file": "GatherStats.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/GatherStats.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

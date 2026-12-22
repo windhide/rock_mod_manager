@@ -1,0 +1,10 @@
+{
+  "pak": "传说mod_999_P.pak",
+  "mod_id": "legendaryfarm",
+  "main": {
+    "file": "LegendaryFarm.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/LegendaryFarm.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

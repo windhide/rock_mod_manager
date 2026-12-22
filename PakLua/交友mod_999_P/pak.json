@@ -1,0 +1,10 @@
+{
+  "pak": "交友mod_999_P.pak",
+  "mod_id": "friend-afk",
+  "main": {
+    "file": "FriendAFK.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/FriendAFK.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

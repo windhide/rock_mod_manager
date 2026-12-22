@@ -1,0 +1,10 @@
+{
+  "pak": "背包mod_999_P.pak",
+  "mod_id": "petbag",
+  "main": {
+    "file": "PetBag.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/PetBag.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

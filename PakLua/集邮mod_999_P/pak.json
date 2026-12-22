@@ -1,0 +1,10 @@
+{
+  "pak": "集邮mod_999_P.pak",
+  "mod_id": "owlteleport",
+  "main": {
+    "file": "OwlTeleport.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/OwlTeleport.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

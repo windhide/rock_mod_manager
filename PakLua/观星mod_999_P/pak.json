@@ -1,0 +1,10 @@
+{
+  "pak": "观星mod_999_P.pak",
+  "mod_id": "natureview",
+  "main": {
+    "file": "NatureView.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/NatureView.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

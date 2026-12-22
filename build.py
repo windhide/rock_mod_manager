@@ -31,6 +31,7 @@ REQUIRED = [
     "explore_server.py", "icon.ico", "owls.json", "gather_map.json",
     os.path.join("assets", "alert.mp3"), os.path.join("assets", "avatar.jpg"),
     os.path.join("bank", "mods.json"), os.path.join("pset", "preset.json"),
+    "PakLua",
 ]
 OPTIONAL_FILES = [  # (仓库内相对路径, exe内目标目录)
     ("petinfo.json", "."), ("PETBASE_CONF.json", "."), ("SKILL_CONF_zhCN_loc.json", "."),
@@ -66,6 +67,44 @@ def find_optional(rel):
     return None
 
 
+def check_paklua(cat):
+    """打包检测: bank/ 里每个 Lua mod pak 必须有 PakLua/<pak名>/pak.json 且主 Lua 存在;
+    纯资源 pak(ASSET_PAKS)豁免; 反向多余文件夹报错."""
+    pl = os.path.join(ROOT, "PakLua")
+    if not os.path.isdir(pl):
+        sys.exit("!! 缺 PakLua/ (mod Lua 源码目录)")
+    asset = {"watermark", "fadeoff", "shoes", "barefoot", "oreflower"}  # 无Lua源码的资源pak
+    need, have = {}, set()
+    for m in cat:
+        if m.get("id") in asset:
+            continue
+        for f in m.get("files") or []:
+            need[f[:-4]] = m["id"]
+    for d in os.listdir(pl):
+        if os.path.isdir(os.path.join(pl, d)) and not d.startswith("_"):
+            have.add(d)
+    miss = sorted(p for p in need if p not in have)
+    if miss:
+        sys.exit("!! PakLua/ 缺文件夹: %s" % miss)
+    extra = sorted(have - set(need))
+    if extra:
+        sys.exit("!! PakLua/ 多出的文件夹(清单里没有对应pak): %s" % extra)
+    for p, mid in sorted(need.items()):
+        man = os.path.join(pl, p, "pak.json")
+        if not os.path.isfile(man):
+            sys.exit("!! PakLua/%s 缺 pak.json" % p)
+        mdata = json.load(open(man, encoding="utf-8"))
+        if mdata.get("pak") != p + ".pak" or mdata.get("mod_id") != mid:
+            sys.exit("!! PakLua/%s/pak.json 的 pak/mod_id 与清单不符" % p)
+        mf = os.path.join(pl, p, mdata["main"]["file"])
+        if not os.path.isfile(mf):
+            sys.exit("!! PakLua/%s 缺主 Lua: %s" % (p, mdata["main"]["file"]))
+        for e in mdata.get("extra") or []:
+            if not os.path.isfile(os.path.join(pl, p, e["file"])):
+                sys.exit("!! PakLua/%s 缺 extra Lua: %s" % (p, e["file"]))
+    print("PakLua 检测: %d 个 Lua pak 源码齐全" % len(need))
+
+
 def build(profile):
     missing = [r for r in REQUIRED if not os.path.exists(os.path.join(ROOT, r))]
     if missing:
@@ -79,9 +118,12 @@ def build(profile):
     pcfg = os.path.join(ROOT, "profiles", profile, "cfg")
     if not os.path.isdir(pcfg):
         sys.exit("!! 档案缺 cfg/ 目录: %s" % pcfg)
+    check_paklua(cat)
+
 
     data = [
         ("bank", "bank"),
+        ("PakLua", "PakLua"),   # mod Lua 源码随包携带
         (pcfg, "cfg"),
         (os.path.join(ROOT, "profiles", profile, "profile.json"), profile + "_profile.json"),
         ("assets", "assets"),

@@ -1,0 +1,10 @@
+{
+  "pak": "清屏mod_999_P.pak",
+  "mod_id": "crowdhide",
+  "main": {
+    "file": "CrowdHide.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/CrowdHide.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

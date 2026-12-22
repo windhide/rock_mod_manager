@@ -1,0 +1,10 @@
+{
+  "pak": "拍照mod_999_P.pak",
+  "mod_id": "auto-watch",
+  "main": {
+    "file": "AutoWatch.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/AutoWatch.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

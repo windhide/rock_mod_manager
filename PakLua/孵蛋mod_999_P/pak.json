@@ -1,0 +1,10 @@
+{
+  "pak": "孵蛋mod_999_P.pak",
+  "mod_id": "hatchskip",
+  "main": {
+    "file": "HatchSkip.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/HatchSkip.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

@@ -1,0 +1,10 @@
+{
+  "pak": "撒花mod_999_P.pak",
+  "mod_id": "aim",
+  "main": {
+    "file": "AimAssist.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/AimAssist.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}

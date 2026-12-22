@@ -126,6 +126,17 @@ python explore_server.py            # Python 3.10+, no third-party dependencies
 
 Set the environment variable `ROCO_NO_BROWSER=1` first if you don't want the browser to open automatically.
 
+### Rebuilding paks from Lua sources
+
+Mod Lua sources live in `PakLua/` (one folder per pak; `pak.json` describes the packaging):
+
+```bash
+python PakLua/build_paks.py            # compile all -> overwrite bank/ and try to install into the game
+python PakLua/build_paks.py --only 撒花mod_999_P
+```
+
+⚠️ Compiling requires a private key-carrying toolchain (`nrc_lua.py`) that is NOT distributed with the repository (search order in `PakLua/README.md`). Without it, just use the prebuilt paks shipped in `bank/`.
+
 ### Option 3: build the exe yourself
 
 ```bash
@@ -172,6 +183,7 @@ rock_mod_manager/
 ├── build.py               PyInstaller build script
 ├── requirements.txt
 ├── bank/                  Mod library: mods.json manifest + 25 .pak files
+├── PakLua/                Mod Lua sources (one folder per pak + build script)
 ├── profiles/normal25/     Default profile: profile.json (mod set) + cfg/ (config snapshot)
 ├── pset/                  Web "preset" snapshot (preset.json + preset_cfg/)
 ├── assets/                Web avatar and alert sound
@@ -191,7 +203,7 @@ rock_mod_manager/
 
 ## How it works
 
-- A mod is a `.pak` asset package placed in the game's `Content/Paks/mods/` folder and loaded by the game itself. The manager only copies / deletes files; it **never modifies game program files, injects into processes, or reads / writes game memory**.
+- A mod is a `.pak` asset package placed in the game's `Content/Paks/mods/` folder and loaded by the game itself. The manager only copies / deletes files; it **never modifies game program files, injects into processes, or reads / writes game memory**. Lua sources are in `PakLua/`, one folder per pak.
 - Mods and the web page exchange data through plain text files under `Desktop\rocomods\` (position, bag snapshot, switches, settings). The page is pushed at 10 Hz over WebSocket; switch commands are picked up by mods polling their config files once per second.
 - The web server listens on the loopback interface only. There are no accounts and no remote server.
 
@@ -199,8 +211,7 @@ rock_mod_manager/
 
 ## What is not included
 
-- Any game reverse-engineering tool (decryption, decompilation, asset / config extraction) — the repository contains no such code.
-- Mod Lua sources — only prebuilt `.pak` files are distributed.
+- The bytecode compiler / decryptor toolchain and its keys — not distributed (see `PakLua/build_paks.py` for the toolchain lookup notes).
 
 ---
 

@@ -1,0 +1,10 @@
+{
+  "pak": "唱歌mod_999_P.pak",
+  "mod_id": "noenc",
+  "main": {
+    "file": "NoEncounter.lua",
+    "inner": "NRC/Content/ScriptC/RocoMods/NoEncounter.luac"
+  },
+  "extra": [],
+  "init_extra": true
+}
