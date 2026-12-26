@@ -11,7 +11,7 @@
       profiles/<档案>/cfg/ pset/preset.json pset/preset_cfg/ icon.ico assets/ owls.json gather_map.json
 资源(随仓库附带; 存在才嵌入, 缺失时对应功能自动降级):
     peticons/ gathericons/ naturemarks/            图标目录 (网页 图鉴/采集/形态 标记)
-    petinfo.json  conf_json/PETBASE_CONF.json  conf_json/SKILL_CONF_zhCN_loc.json   图鉴/技能数据
+    petinfo.json  pet_size_std.json  conf_json/PETBASE_CONF.json  conf_json/SKILL_CONF_zhCN_loc.json   图鉴/技能数据
     _maptex/map_16k.jpg                            网页地图底图
     查找顺序: 仓库根目录 → conf_json/ → _maptex/ → game_data/ (game_data/ 已被 .gitignore 忽略, 可放自己的副本覆盖)
 """
@@ -34,7 +34,8 @@ REQUIRED = [
     "PakLua",
 ]
 OPTIONAL_FILES = [  # (仓库内相对路径, exe内目标目录)
-    ("petinfo.json", "."), ("PETBASE_CONF.json", "."), ("SKILL_CONF_zhCN_loc.json", "."),
+    ("petinfo.json", "."), ("pet_size_std.json", "."),
+    ("PETBASE_CONF.json", "."), ("SKILL_CONF_zhCN_loc.json", "."),
     ("map_16k.jpg", "."),
 ]
 OPTIONAL_DIRS = [
