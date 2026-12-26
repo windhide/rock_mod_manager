@@ -8,7 +8,7 @@
 
 > **This is a player-made mod. It is not affiliated with Tencent / WeGame / the official Roco Kingdom team in any way, and is not authorized, endorsed or supported by them.**
 > Read the full [Risks & Disclaimer](#risks--disclaimer) before use. **By using it you acknowledge that you assume all risks yourself.**
-> The repository contains **no reverse-engineering tools** — no decryption, decompilation or asset-extraction code — and no mod Lua sources (mods ship as prebuilt `.pak` files). The bundled pet data, icons and map are game-owned resources used only by the local web console.
+> The repository contains **no reverse-engineering tools** (no decryption, decompilation or asset-extraction code) and **does not ship the toolchain or keys needed to compile `.pak` files**. The mod Lua sources are published under `PakLua/`; `bank/` holds the prebuilt paks. The bundled pet data, icons and map are game-owned resources used only by the local web console.
 
 ![Overview](docs/images/01-overview.jpg)
 
@@ -203,7 +203,7 @@ rock_mod_manager/
 
 ## How it works
 
-- A mod is a `.pak` asset package placed in the game's `Content/Paks/mods/` folder and loaded by the game itself. The manager only copies / deletes files; it **never modifies game program files, injects into processes, or reads / writes game memory**. Lua sources are in `PakLua/`, one folder per pak.
+- A mod is a `.pak` asset package placed in the game's `Content/Paks/mods/` folder and loaded by the game itself. The manager only copies / deletes files; it **never modifies game program files, injects into processes, or performs cross-process memory reads / writes**. Mods run inside the game's own Lua VM and obtain runtime data through existing game interfaces — so nothing is injected externally, but in-process game data *is* read (see [Disclaimer §5](#risks--disclaimer)). Lua sources are in `PakLua/`, one folder per pak.
 - Mods and the web page exchange data through plain text files under `Desktop\rocomods\` (position, bag snapshot, switches, settings). The page is pushed at 10 Hz over WebSocket; switch commands are picked up by mods polling their config files once per second.
 - The web server listens on the loopback interface only. There are no accounts and no remote server.
 
@@ -211,7 +211,8 @@ rock_mod_manager/
 
 ## What is not included
 
-- The bytecode compiler / decryptor toolchain and its keys — not distributed (see `PakLua/build_paks.py` for the toolchain lookup notes).
+- The toolchain and keys required to compile `.pak` files (encryptor / bytecode compiler) — not distributed; the lookup order is documented in `PakLua/README.md`. The repository contains **no** tool capable of producing or modifying game asset packages.
+- The mod Lua sources **are** in the repository: all 20 Lua mods are published under `PakLua/` and free to read. Only the 5 asset-only paks (model / audio / UI replacements) have no sources — see [`PakLua/README.md`](PakLua/README.md).
 
 ---
 
@@ -254,7 +255,14 @@ rock_mod_manager/
 - You must ensure that your use complies with the laws of your country / region and the game's official rules. **Do not use this project where such tools are prohibited.**
 - This project is intended for adult players; minors should read this disclaimer with a guardian and decide together.
 
-### 8. Stopping use
+### 8. Free of charge, unofficial channels, tampered copies
+
+- This project is **completely free and open source**. The author does not sell it anywhere and has not authorised any third party to sell it, install it for a fee, or bundle it commercially.
+- **Do not buy this project from resellers, marketplaces, chat groups or file-sharing links.** Copies of unknown origin are typically resold, or repacked with miners / credential stealers. The project and its author are not responsible for stolen accounts, infected machines or financial loss caused by such copies, and cannot support or investigate them.
+- If you already paid for it, request a refund from the seller, scan that copy for malware, and switch to the official release in this repository.
+- Modified versions, repacks and derivative tools built by third parties from these sources are **not the author's work**; their publishers bear full responsibility for them.
+
+### 9. Stopping use
 
 - If you no longer want to use it, follow [Complete uninstall](#complete-uninstall); once the files are deleted, the manager and mods will no longer run on your computer.
 
@@ -263,6 +271,13 @@ rock_mod_manager/
 ## License
 
 [MIT](LICENSE) © 2026 windhide
+
+The MIT licence **covers only the author's own work**: the manager source (`explore_server.py`, `build.py`), the mod Lua sources and packaging scripts under `PakLua/`, and this documentation. It **does not cover** the following — their copyright belongs to the game's official party, this repository has no right to license them, and shipping them here grants no explicit or implied sublicense:
+
+- Game pet / skill data (`petinfo.json`, `conf_json/`) and icons / map (`peticons/`, `gathericons/`, `naturemarks/`, `_maptex/`);
+- Official model / audio / UI assets contained in the `.pak` files under `bank/`, and the cosmetic mods derived from official assets.
+
+To reuse any of those official assets you need authorisation from the official party; the freedoms MIT grants you apply only to the author's own parts listed above.
 
 ---
 
