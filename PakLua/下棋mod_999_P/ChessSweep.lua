@@ -131,7 +131,7 @@ function M.init(api)
       wt_t[#wt_t + 1] = "\226\137\164" .. tostring(r.wle)
     end
     if #wt_t > 0 then
-      t[#t + 1] = table.concat(wt_t, "~") .. "kg"
+      t[#t + 1] = table.concat(wt_t, "/") .. "kg"
     end
     if r.vc ~= "" then
       local v = ""
@@ -1384,14 +1384,14 @@ function M.init(api)
     if "" ~= r.nat and (not nat_txt or "" == nat_txt or not nat_txt:find(r.nat, 1, true)) then
       return false
     end
-    if (r.wge or 0) > 0 or (r.wle or 0) > 0 then
+    local wge, wle = r.wge or 0, r.wle or 0
+    if wge > 0 or wle > 0 then
       if not w_kg or not (w_kg > 0) then
         return false
       end
-      if (r.wge or 0) > 0 and w_kg < r.wge then
-        return false
-      end
-      if (r.wle or 0) > 0 and w_kg > r.wle then
+      local hi_ok = wge > 0 and w_kg >= wge
+      local lo_ok = wle > 0 and w_kg <= wle
+      if not hi_ok and not lo_ok then
         return false
       end
     end
