@@ -125,6 +125,16 @@ def _load_petinfo():
         return {}
 PETINFO = _load_petinfo()
 
+# 图鉴体型标准(由 精灵图鉴体型标准.csv 导出): id -> [小不点有效上限g, 大块头有效下限g, 体重下限g, 体重上限g]
+# 大块头=w>=wg(整克) / 小不点=w<=wl(整克); 缺项(如无有效体重范围)不列入
+def _load_pet_size_std():
+    try:
+        with open(os.path.join(BANK, "..", "pet_size_std.json"), "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+PET_SIZE_STD = _load_pet_size_std()
+
 # PETBASE_CONF.json (conf_json官方表, exe内嵌): 进化链构建用(自瞄筛选页点名字=填整条进化链)
 def _load_petbase():
     # exe内嵌=_MEIPASS根; 开发跑=zoom/conf_json
@@ -489,8 +499,9 @@ HTML = """<!DOCTYPE html>
   .hrow i{font-style:normal;color:var(--tx3);font-size:11px;min-width:5ch}
   /* 预留状态浮窗: 命中=绿字 有 / 未出=红字 没有 (用户11-14定稿) */
   .rsvrow{display:flex;align-items:baseline;gap:8px;line-height:2.2;font-size:12px;color:var(--tx2)}
-  .rsvrow span{color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .rsvrow span{color:var(--tx2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   .rsvrow b{margin-left:auto;font-size:13px;font-weight:600;min-width:2.5ch;text-align:right}
+  .rsvrow .rsvext{color:#8ea3bd;margin-left:6px;font-size:11px;font-style:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
   #rlist .rwrap{background:rgba(17,24,36,.55);border:1px solid rgba(80,110,150,.25);border-radius:10px;padding:7px 10px 8px;margin:8px 0}
   #rlist .rhint{font-size:11px;color:#7fb0e8;margin:0 0 4px;font-variant-numeric:tabular-nums}
   #rlist .rhint:empty{display:none}
@@ -499,6 +510,8 @@ HTML = """<!DOCTYPE html>
   #rlist .vchip.on{background:var(--acdim);border-color:var(--ac);color:var(--ac2);font-weight:600}
   #rlist .seglab{font-size:11px;color:#7a8ba3;flex:none;white-space:nowrap}
   #rlist .segdiv{width:1px;height:14px;background:rgba(120,150,190,.25);flex:none;margin:0 3px}
+  #rlist .cgrp{display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap;padding:3px 7px;border:1px solid var(--line);border-radius:8px;background:rgba(255,255,255,.02)}
+  #rlist .cand{color:#8ea3bd;font-size:11px;font-weight:700}
   .rsv-hit{color:var(--ok)}
   .rsv-miss{color:var(--danger)}
   .lnk-on{color:var(--ok)}
@@ -606,6 +619,8 @@ HTML = """<!DOCTYPE html>
   .natmx th{font-weight:600;padding:4px 2px;white-space:nowrap}
   .natmx th.cm{color:#e5695f;font-size:10px;text-align:center}
   .natmx th.cp{color:#4f9e5f;text-align:left;padding-right:6px;white-space:nowrap}
+  .natmx th.cp.clickrow{cursor:pointer;border-radius:6px;padding:4px 6px}
+  .natmx th.cp.clickrow:hover,.natmx tr.rowon th.cp{background:#262b36;color:#fff}
   .natmx td{padding:2px;text-align:center}
   .natmx td.dia{color:var(--tx3);opacity:.45}
   .nc{display:inline-block;padding:4px 8px;border-radius:8px;border:1px solid transparent;cursor:pointer;
@@ -1657,12 +1672,12 @@ function checkDual(){
   try{ alertAudio.currentTime=0; alertAudio.play(); }catch(e){}
 }
 function kg(w){return (w/1000).toFixed(w%1000?1:0);}
-/* 体质标签(11-11用户筛选需求): 官方MEDAL定义=大块头/小不点=种群内体型最大/最小,
-   婉转声/粗嗓门=声音最高昂/最低沉. 客户端无种群极值数据, 用稳定近似:
-   体重/身高取物种区间百分位(petinfo w_lo..w_hi, |±5%|端), 声线全局±95端 */
+/* 体质标签(11-11用户筛选需求): 大块头/小不点按《精灵图鉴体型标准.csv》整克阈值,
+   服务端按小不点有效上限/大块头有效下限直接判定 big/small (不再用95%近似);
+   声线仍为全局±95近似 */
 function traitTags(p){
   const t=[];
-  if(p.wpct!==null&&p.wpct!==undefined){ if(p.wpct>=95)t.push('大块头'); else if(p.wpct<=5)t.push('小不点'); }
+  if(p.big)t.push('大块头'); else if(p.small)t.push('小不点');
   const v=p.voice||0;
   if(v>=95)t.push('婉转声'); else if(v<=-95)t.push('粗嗓门');
   return t;
@@ -1710,7 +1725,7 @@ function renderPlist(){
   document.getElementById('pcnt2').textContent=n;
   if(plistClosed) return;
   // 签名=宠集合身份(不含坐标): 11-12旧版含x,y→宠一动列表4Hz全量重建DOM=卡顿源; 距离排序在重建时生效
-  const sig=pets.map(p=>[p.bid,p.lv,p.wpct,p.voice].join(',')).sort().join('|')
+  const sig=pets.map(p=>[p.bid,p.lv,p.wpct,p.voice,p.big?1:0,p.small?1:0].join(',')).sort().join('|')
     +'#'+[...petFilter].sort().join(',');
   if(sig===plistSig) return;
   const nw=Date.now();
@@ -3244,9 +3259,12 @@ function renderReserve(rv){
     return;
   }
   body.innerHTML=rules.map(r=>{
-    const nm=rsvEsc(r[0]||'任意名'), nt=rsvEsc(r[1]||'任意性格');
-    return '<div class="rsvrow"><span title="'+nm+'·'+nt+'">'+nm+'·'+nt+
-      '</span><b class="'+(r[3]?'rsv-hit':'rsv-miss')+'">'+(r[3]?'有':'没有')+'</b></div>';
+    const nm=rsvEsc(r[0]||'任意名'), nt=rsvEsc(r[1]||'任意性格'), ex=r[4]?rsvEsc(r[4]):'';
+    const cnt=parseInt(r[2],10)||0;
+    const tip=nm+' '+nt+(ex?' · '+ex:'');
+    return '<div class="rsvrow"><span title="'+tip+'">'+nm+' '+nt+
+      '</span>'+(ex?'<em class="rsvext" title="'+ex+'">'+ex+'</em>':'')+
+      '<b class="'+(cnt>0?'rsv-hit':'rsv-miss')+'">'+cnt+'</b></div>';
   }).join('');
 }
 function huntParseLine(l){
@@ -3768,25 +3786,31 @@ const NAT=[['大胆','物攻','物防'],['固执','物攻','魔攻'],['调皮','
   ['莽撞','速度','魔防'],['热情','速度','生命'],['沉默','生命','物攻'],['忧郁','生命','物防'],
   ['平和','生命','魔攻'],['粗心','生命','魔防'],['踏实','生命','速度']];
 function natMatrix(cur,multi){
-  /* 6×6性格矩阵(11-25用户指令): 行=+属性(绿) 列=-属性(红), 对角线—, 选中=深色pill */
+  /* 6×6性格矩阵(11-25用户指令): 行=+属性(绿) 列=-属性(红), 对角线—, 选中=深色pill
+     预留规则弹窗(multi=false): 行头可点 → 直接选中该加成整行(+属性, Lua按子串匹配) */
   const RA=['生命','物攻','魔攻','物防','魔防','速度'];
   const byKey={}; NAT.forEach(n=>{byKey[n[1]+'|'+n[2]]=n[0];});
   const isOn=n=>multi?(!!natSel[n]):(cur===n);
+  const rowCur=(!multi&&cur&&cur.charAt(0)==='+')?cur.slice(1):'';
   let h='<table class="natmx"><tr><th></th>'+RA.map(a=>'<th class="cm">-'+a+'</th>').join('')+'</tr>';
   RA.forEach(rp=>{
-    h+='<tr><th class="cp">+'+rp+'</th>';
+    const rowOn=rowCur===rp;
+    const th=multi?'<th class="cp">+'+rp+'</th>'
+      :'<th class="cp clickrow" data-row="'+rp+'" title="点击选择 +'+rp+' 整行">+'+rp+'</th>';
+    h+='<tr'+(rowOn?' class="rowon"':'')+'>'+th;
     RA.forEach(cn=>{
       if(rp===cn){h+='<td class="dia">—</td>';return;}
       const n=byKey[rp+'|'+cn]||'?';
-      h+='<td><span class="nc'+(isOn(n)?' on':'')+'" data-n="'+n+'">'+n+'</span></td>';
+      h+='<td><span class="nc'+(isOn(n)||rowOn?' on':'')+'" data-n="'+n+'">'+n+'</span></td>';
     });
     h+='</tr>';
   });
   return h+'</table>';
 }
+function natLabel(n){ return n?(n.charAt(0)==='+'?n+' 整行':n):'任意性格'; }
 const DEF={dice_gate_grace:'12',engage_delay:'0.6',mutate_delay:'0.5',catch_delay:'1.2'};
 const ACT_SEG=[['catch','捕捉'],['kill','打死'],['flee','退出战斗']];
-const TPCN={q:'奇异',p:'普通',h:'混乱',y:'异色'};
+const TPCN={p:'普通',h:'混乱',y:'异色',q:'奇异'};
 
 function renderChess(e){
   const k=e.keys||{};
@@ -3796,16 +3820,23 @@ function renderChess(e){
   reserveRows=(k.reserve||'').split(';').map(g=>g.split(','))
     .filter(p=>p.length>=3&&(p[0].trim()||p[1].trim()||p[2].trim()))
     .map(p=>{
-      const w=(p[3]||'').trim(); /* 体重段spec: ">=20/<=25"区间, 单clause, 纯数字=≥(旧) */
-      let wt='',wt2='';
-      w.split('/').forEach(c=>{
-        const n=c.replace(/[^0-9.]/g,'');
-        if(!n) return;
-        if(c.includes('<')) wt2=n; else wt=n;
-      });
+      const spec=(p[3]||'').trim(); /* 新: 体型标记 b=大块头 s=小不点; 旧数值段" >=20/<=25 "兼容迁移 */
+      const orw=(p[6]||'').trim().toLowerCase();
+      let bd='',wt='',wt2='';
+      if(/[a-zA-Z]/.test(spec)){
+        const lo=spec.toLowerCase();
+        bd=(lo.includes('b')?'b':'')+(lo.includes('s')?'s':'');
+      }else{
+        spec.split('/').forEach(c=>{
+          const n=c.replace(/[^0-9.]/g,'');
+          if(!n) return;
+          if(c.includes('<')) wt2=n; else wt=n;
+        });
+      }
       return {name:p[0].trim(),nat:(p[1]||'').trim(),cnt:(p[2]||'').trim(),
-        wt:wt,wt2:wt2,
-        vc:(p[4]||'').trim(),tp:(p[5]||'').trim()};
+        bd:bd,wt:wt,wt2:wt2,
+        vc:(p[4]||'').trim(),tp:(p[5]||'').trim(),
+        orw:(orw==='or'||orw==='1')};
     });
   const gv=(key,d)=>esc(k[key]!==undefined?k[key]:d);
   $('dbody').innerHTML=`
@@ -3915,7 +3946,16 @@ function renderChess(e){
       if(natPopRow<0||!reserveRows[natPopRow])return;
       reserveRows[natPopRow].nat=c.dataset.n;
       const b=document.querySelector('#rlist .frow[data-i="'+natPopRow+'"] .r_natbtn');
-      if(b)b.textContent=c.dataset.n||'任意性格';
+      if(b)b.textContent=natLabel(c.dataset.n);
+      natPopClose();
+    });
+    p.querySelectorAll('th.cp.clickrow').forEach(th=>th.onclick=e=>{
+      e.stopPropagation();
+      if(natPopRow<0||!reserveRows[natPopRow])return;
+      const row=th.dataset.row;
+      reserveRows[natPopRow].nat='+'+row;
+      const b=document.querySelector('#rlist .frow[data-i="'+natPopRow+'"] .r_natbtn');
+      if(b)b.textContent=natLabel('+'+row);
       natPopClose();
     });
     p.style.display='grid';
@@ -3947,33 +3987,32 @@ function renderChess(e){
   const syncReserve=()=>{
     natPopClose();
     $('rlist').innerHTML=reserveRows.map((r,i)=>{
-      const vc=r.vc||'', tp=r.tp||'';
+      const vc=r.vc||'', tp=r.tp||'', bd=r.bd||'';
       return `
      <div class="rwrap" data-i="${i}">
        <div class="rhint"></div>
-       <div class="frow" data-i="${i}" style="display:grid;grid-template-columns:minmax(0,1fr) 86px 46px 28px;gap:5px;align-items:center">
+       <div class="frow" data-i="${i}" style="display:grid;grid-template-columns:minmax(0,1fr) 86px 28px;gap:5px;align-items:center">
          <input type="text" class="r_name" value="${esc(r.name)}" placeholder="任意名" style="width:100%;min-width:0;box-sizing:border-box;height:28px">
-         <button class="mini r_natbtn" style="width:100%;box-sizing:border-box;height:28px;padding:2px 4px;background:#262b36;color:#fff;border-color:var(--line);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.nat||'任意性格')}</button>
-         <input type="text" class="r_cnt" value="${esc(String(r.cnt||''))}" placeholder="1" style="width:100%;min-width:0;box-sizing:border-box;height:28px;text-align:center">
+         <button class="mini r_natbtn" style="width:100%;box-sizing:border-box;height:28px;padding:2px 4px;background:#262b36;color:#fff;border-color:var(--line);font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(natLabel(r.nat))}</button>
          <button class="mini r_del" title="删除此条" style="width:100%;box-sizing:border-box;height:28px;padding:2px 0;color:#ff9d9d">✕</button>
        </div>
-       <div style="display:flex;gap:5px;align-items:center;margin-top:5px;flex-wrap:wrap">
-         <span class="seglab">体重≥</span>
-         <input type="text" class="r_wt" value="${esc(r.wt||'')}" placeholder="任意" style="width:56px;box-sizing:border-box;height:22px;text-align:center;font-size:12px">
-         <span class="seglab">kg</span>
-         <span class="segdiv"></span>
-         <span class="seglab">声音</span>
-         <span class="vchip${vc.includes('h')?' on':''}" data-v="h">婉转</span>
-         <span class="vchip${vc.includes('l')?' on':''}" data-v="l">低嗓</span>
-       </div>
-       <div style="display:flex;gap:5px;align-items:center;margin-top:4px;flex-wrap:wrap">
-         <span class="seglab">体重≤</span>
-         <input type="text" class="r_wt2" value="${esc(r.wt2||'')}" placeholder="任意" style="width:56px;box-sizing:border-box;height:22px;text-align:center;font-size:12px">
-         <span class="seglab">kg</span>
-         <span class="segdiv"></span>
-         <span class="seglab">血脉</span>
-         ${Object.keys(TPCN).map(t=>`<span class="vchip${tp.includes(t)?' on':''}" data-t="${t}">${TPCN[t]}</span>`).join('')}
-       </div>
+       <div style="display:flex;gap:6px;align-items:center;margin-top:5px;flex-wrap:wrap">
+         <span class="cgrp" title="组内多选=或；中间按钮切换 和/或">
+           <span class="seglab">声音</span>
+           <span class="vchip${vc.includes('h')?' on':''}" data-v="h">婉转声</span>
+           <span class="vchip${vc.includes('l')?' on':''}" data-v="l">粗嗓门</span>
+           <span class="vchip r_orsw${r.orw?' on':''}" style="font-weight:700" title="和 = 声音与体型同时满足；或 = 声音或体型满足其一即可">${r.orw?'或':'和'}</span>
+           <span class="seglab">体型</span>
+           <span class="vchip${bd.includes('b')?' on':''}" data-b="b">大块头</span>
+           <span class="vchip${bd.includes('s')?' on':''}" data-b="s">小不点</span>
+         </span>
+         <span class="cand">AND</span>
+         <span class="cgrp">
+           <span class="seglab">血脉</span>
+           ${Object.keys(TPCN).map(t=>`<span class="vchip${tp.includes(t)?' on':''}" data-t="${t}">${TPCN[t]}</span>`).join('')}
+         </span>
+       </div>${(r.wt||r.wt2)?`
+       <div class="note" style="margin:4px 0 0;font-size:11px">旧体重条件${r.wt?' ≥'+esc(r.wt):''}${r.wt2?' ≤'+esc(r.wt2):''}（保留；点选体型后会替换）</div>`:''}
      </div>`;
     }).join('');
     document.querySelectorAll('#rlist .r_natbtn').forEach(b=>b.onclick=e=>{
@@ -3988,13 +4027,16 @@ function renderChess(e){
     document.querySelectorAll('#rlist .r_name').forEach(inp=>inp.addEventListener('change',()=>{
       fetchHint(+inp.closest('.rwrap').dataset.i, inp.value.trim());
     }));
-    document.querySelectorAll('#rlist .vchip').forEach(c=>c.onclick=()=>c.classList.toggle('on'));
+    document.querySelectorAll('#rlist .vchip:not(.r_orsw)').forEach(c=>c.onclick=()=>c.classList.toggle('on'));
+    document.querySelectorAll('#rlist .r_orsw').forEach(c=>c.onclick=()=>{
+      c.classList.toggle('on'); c.textContent=c.classList.contains('on')?'或':'和';
+    });
     document.querySelectorAll('#rlist .rwrap').forEach(w=>{
       const inp=w.querySelector('.r_name');
       if(inp&&inp.value.trim()) fetchHint(+w.dataset.i, inp.value.trim());
     });
   };
-  $('r_add').onclick=()=>{harvestReserve(); reserveRows.push({name:'',nat:'',cnt:'1',wt:'',wt2:'',vc:'',tp:'phy'}); syncReserve();};
+  $('r_add').onclick=()=>{harvestReserve(); reserveRows.push({name:'',nat:'',cnt:'1',bd:'',wt:'',wt2:'',vc:'',tp:'phy',orw:false}); syncReserve();};
   const syncReserveUI=()=>{
     const on=$('c_ron').checked;
     $('old_nat_card').style.display=on?'none':'';
@@ -4004,7 +4046,27 @@ function renderChess(e){
     $('act_lbl').textContent=on?'命中规则后':'命中指定性格后';
   };
   $('c_ron').onchange=syncReserveUI;
-  syncOrder(); syncNat(); syncReserve(); syncReserveUI();
+  /* 旧体重数值规则(>=大块头线/<=小不点线)按/petw阈值自动迁移成体型标记 */
+  const migrateLegacy=()=>{
+    const near=(a,b)=>a!==''&&Math.abs(parseFloat(a)-b)<=0.002;
+    reserveRows.forEach(r=>{
+      if(!r.wt&&!r.wt2) return;
+      const nm=(r.name||'').trim();
+      if(!nm) return;
+      fetch('/petw?name='+encodeURIComponent(nm)).then(x=>x.json()).then(d=>{
+        if(!d.ok) return;
+        let big=false, small=false, ok=true;
+        if(r.wt){ if(near(r.wt,d.wg)) big=true; else if(near(r.wt,d.wl)) small=true; else ok=false; }
+        if(r.wt2){ if(near(r.wt2,d.wl)) small=true; else if(near(r.wt2,d.wg)) big=true; else ok=false; }
+        if(!ok||(!big&&!small)) return;
+        harvestReserve();
+        r.bd=(big?'b':'')+(small?'s':'');
+        r.wt=''; r.wt2='';
+        syncReserve();
+      }).catch(()=>{});
+    });
+  };
+  syncOrder(); syncNat(); syncReserve(); syncReserveUI(); migrateLegacy();
   $('c_save').onclick=saveChess;}
 /* 顶层(12-04修): 收rlist行编辑态回reserveRows — renderChess局部绑定与saveChess都要用,
    原renderChess局部const导致saveChess引用炸(ReferenceError: harvestReserve is not defined) */
@@ -4014,11 +4076,17 @@ function harvestReserve(){
     if(reserveRows[i]){
       const row=w.querySelector('.frow');
       reserveRows[i].name=row.querySelector('.r_name').value.trim();
-      reserveRows[i].cnt=row.querySelector('.r_cnt').value.trim();
-      reserveRows[i].wt=w.querySelector('.r_wt')?w.querySelector('.r_wt').value.trim():'';
-      reserveRows[i].wt2=w.querySelector('.r_wt2')?w.querySelector('.r_wt2').value.trim():'';
+      reserveRows[i].cnt='1';
+      if(w.querySelector('.vchip[data-b]')){
+        const bd=[...w.querySelectorAll('.vchip[data-b].on')].map(c=>c.dataset.b).join('');
+        if(bd||(!reserveRows[i].wt&&!reserveRows[i].wt2)){
+          reserveRows[i].bd=bd; reserveRows[i].wt=''; reserveRows[i].wt2='';
+        }
+      }
       reserveRows[i].vc=[...w.querySelectorAll('.vchip[data-v].on')].map(c=>c.dataset.v).join('');
       reserveRows[i].tp=[...w.querySelectorAll('.vchip[data-t].on')].map(c=>c.dataset.t).join('');
+      const osw=w.querySelector('.r_orsw');
+      reserveRows[i].orw=!!(osw&&osw.classList.contains('on'));
     }
   });
 }
@@ -4034,15 +4102,19 @@ async function saveChess(){
   const rules=[];
   harvestReserve();
   reserveRows.forEach((r,ix)=>{
-    const name=r.name||'', nat=r.nat||'', cntS=r.cnt||'';
-    const wt=r.wt||'', wt2=r.wt2||'', vc=r.vc||'', tp=r.tp||'';
-    if(!name&&!nat&&!cntS&&!wt&&!wt2&&!vc&&!tp) return;
-    const cnt=parseInt(cntS,10);
-    if(!cnt||cnt<1){errs.push('预留规则#'+(ix+1)+' 数量要正整数'); return;}
+    const name=r.name||'', nat=r.nat||'';
+    const bd=r.bd||'', wt=r.wt||'', wt2=r.wt2||'', vc=r.vc||'', tp=r.tp||'';
+    if(!name&&!nat&&!bd&&!wt&&!wt2&&!vc&&!tp) return;
     const wte=numOk(wt,'规则#'+(ix+1)+' 体重≥',true)||numOk(wt2,'规则#'+(ix+1)+' 体重≤',true);
     if(wte){errs.push(wte); return;}
+    if(wt&&wt2&&parseFloat(wt)>parseFloat(wt2)){
+      errs.push('规则#'+(ix+1)+' 体重≥'+wt+' 大于 体重≤'+wt2+'（区间写反，永远不命中；要大块头+小不点请选体型胶囊）');
+      return;
+    }
     const cl=[]; if(wt)cl.push('>='+wt); if(wt2)cl.push('<='+wt2);
-    rules.push([name,nat,cntS,cl.join('/'),vc,tp].join(','));
+    const spec=bd||cl.join('/');
+    /* 数量已取消: 第3段固定写1(仅旧格式占位), 只要符合就预留; 第7段or=声音或体型任一, 省略=和 */
+    rules.push([name,nat,'1',spec,vc,tp].concat(r.orw?['or']:[]).join(','));
   });
   if(errs.length){dfoot(errs.join('; ')); return;}
   const p=cfgData.files[CFG_FILES.chess].present||{};
@@ -5431,10 +5503,15 @@ def read_pets():
                 info = PETINFO.get(str(p["bid"]))
                 p["stem"] = info[0] if info else ""
                 p["wpct"] = p["hpct"] = None
+                p["big"] = p["small"] = False
                 if info and p["w"] > 0 and info[2] > info[1]:
                     v = (p["w"] - info[1]) / (info[2] - info[1]) * 100
                     if 0 <= v <= 100:
                         p["wpct"] = round(v)
+                std = PET_SIZE_STD.get(str(p["bid"]))
+                if std and p["w"] > 0:
+                    p["small"] = p["w"] <= std[0]
+                    p["big"] = p["w"] >= std[1]
                 if info and p["h"] > 0 and info[4] > info[3]:
                     v = (p["h"] - info[3]) / (info[4] - info[3]) * 100
                     if 0 <= v <= 100:
@@ -6398,20 +6475,19 @@ class H(BaseHTTPRequestHandler):
             nm = unquote(q.get("name", ""))
             ch = evo_chain(nm)
             root = (ch or {}).get("root", "")
-            wlo = whi = None
+            std = None
             if root:
-                for v in PETINFO.values():
-                    if v[5] == root:
-                        wlo, whi = v[1], v[2]
+                for pid, v in PETINFO.items():
+                    if v[5] == root and pid in PET_SIZE_STD:
+                        std = PET_SIZE_STD[pid]
                         break
-            if wlo is not None and whi is not None:
-                # 大块头/小不点官方线(NRCLuaStateInit同式): pct=floor((w-lo)/(hi-lo)*100+0.5)
-                # ≥98=大块头 / ≤2=小不点. 线取整到克粒度(体重按g计): 大块头=达线的最小整克,
-                # 小不点=仍判小不点的最大整克 → 两个都用≥/≤显示即精确
+            if std is not None:
+                # 以此为准: 精灵图鉴体型标准.csv 的整克有效阈值(2%/98% 线)
+                wl, wg, wlo, whi = std
                 self._json({"ok": 1, "root": root,
                             "wlo": round(wlo / 1000.0, 3), "whi": round(whi / 1000.0, 3),
-                            "wg": round(math.ceil(wlo + (whi - wlo) * 0.975) / 1000.0, 3),
-                            "wl": round((math.ceil(wlo + (whi - wlo) * 0.025) - 1) / 1000.0, 3)})
+                            "wg": round(wg / 1000.0, 3),
+                            "wl": round(wl / 1000.0, 3)})
             else:
                 self._json({"ok": 0, "root": root})
         elif p == "/bag":  # 精灵背包: Lua快照+上次放生结果(管理页「我的精灵背包」)

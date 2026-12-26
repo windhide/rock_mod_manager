@@ -51,27 +51,43 @@ function M.init(api)
       for p in grp:gmatch("[^,]*") do
         parts[#parts + 1] = p:gsub("^%s+", ""):gsub("%s+$", "")
       end
-      local cnt = tonumber(parts[3] or "") or 0
-      if cnt > 0 then
+      -- 预留数量已取消(只要符合就预留): 第3段仅作旧配置兼容, 缺省按1; 显式<=0才视为禁用
+      local cnt = tonumber(parts[3] or "")
+      if (parts[3] or "") == "" then
+        cnt = 1
+      end
+      if cnt and cnt > 0 then
         local wge, wle = 0, 0
-        for clause in (parts[4] or ""):gmatch("[^/]+") do
-          local num = tonumber(clause:gsub("[^%d%.]", "")) or 0
-          if num > 0 then
-            if clause:find("<", 1, true) then
-              wle = num
-            else
-              wge = num
+        local big, small = false, false
+        local spec = parts[4] or ""
+        if spec:find("[bBsS]") then
+          -- 新格式: 体型标记 b=大块头 / s=小不点 (可多选; 旧数值段无字母)
+          big = spec:lower():find("b", 1, true) ~= nil
+          small = spec:lower():find("s", 1, true) ~= nil
+        else
+          for clause in spec:gmatch("[^/]+") do
+            local num = tonumber((clause:gsub("[^%d%.]", ""))) or 0
+            if num > 0 then
+              if clause:find("<", 1, true) then
+                wle = num
+              else
+                wge = num
+              end
             end
           end
         end
+        local orw = tostring(parts[7] or ""):lower()
         RESERVE[#RESERVE + 1] = {
           name = parts[1] or "",
           nat = parts[2] or "",
           cnt = cnt,
           wge = wge,
           wle = wle,
+          big = big,
+          small = small,
           vc = parts[5] or "",
           tp = parts[6] or "",
+          or_ws = orw == "or" or orw == "1",
           used = 0,
           kept_norm = {},
           kept_shiny = {}
@@ -122,41 +138,42 @@ function M.init(api)
   local RSV_PATH = (type(os) == "table" and type(os.getenv) == "function" and os.getenv("USERPROFILE") or "C:/Users/WindH") .. "/Desktop/rocomods/exploremap/reserve_status.txt"
   
   local function rsv_ext(r)
-    local t = {}
+    -- 浮窗一行简略: 声音/体型多选时只显示组名, 单选时显示具体值, 血脉不显示
+    local vh = r.vc ~= "" and r.vc:find("h", 1, true)
+    local vl = r.vc ~= "" and r.vc:find("l", 1, true)
+    local voice_s = ""
+    if vh and vl then
+      voice_s = "声音"
+    elseif vh then
+      voice_s = "婉转"
+    elseif vl then
+      voice_s = "粗嗓"
+    end
     local wt_t = {}
     if (r.wge or 0) > 0 then
-      wt_t[#wt_t + 1] = "\226\137\165" .. tostring(r.wge)
+      wt_t[#wt_t + 1] = "≥" .. tostring(r.wge)
     end
     if (r.wle or 0) > 0 then
-      wt_t[#wt_t + 1] = "\226\137\164" .. tostring(r.wle)
+      wt_t[#wt_t + 1] = "≤" .. tostring(r.wle)
+    end
+    local body_s = ""
+    if r.big and r.small then
+      body_s = "体型"
+    elseif r.big then
+      body_s = "大块头"
+    elseif r.small then
+      body_s = "小不点"
     end
     if #wt_t > 0 then
-      t[#t + 1] = table.concat(wt_t, "/") .. "kg"
+      local w = table.concat(wt_t, "/")
+      body_s = body_s ~= "" and (body_s .. w) or w
     end
-    if r.vc ~= "" then
-      local v = ""
-      if r.vc:find("h", 1, true) then
-        v = "\229\169\137\232\189\172"
-      end
-      if r.vc:find("l", 1, true) then
-        v = v .. ("" ~= v and "+" or "") .. "\228\189\142\229\151\147"
-      end
-      t[#t + 1] = v .. "\229\163\176"
+    if voice_s ~= "" and body_s ~= "" then
+      return voice_s .. (r.or_ws and "或" or "和") .. body_s
+    elseif voice_s ~= "" then
+      return voice_s
     end
-    if "" ~= r.tp then
-      local m = {
-        q = "\229\165\135\229\188\130",
-        p = "\230\153\174\233\128\154",
-        h = "\230\183\183\228\185\177",
-        y = "\229\188\130\232\137\178"
-      }
-      local s = ""
-      for c in r.tp:gmatch("%a") do
-        s = s .. ("" ~= s and "+" or "") .. (m[c] or c)
-      end
-      t[#t + 1] = s
-    end
-    return table.concat(t, "\194\183")
+    return body_s
   end
   
   local function rsv_write()
@@ -164,8 +181,9 @@ function M.init(api)
       "on=" .. (1 == CFG.reserve_on and "1" or "0")
     }
     for _, r in ipairs(RESERVE) do
-      local hit = ((r.used or 0) > 0 or #(r.kept_shiny or {}) > 0) and 1 or 0
-      parts[#parts + 1] = string.format("%s|%s|%d|%d|%s", r.name, r.nat, r.cnt, hit, rsv_ext(r))
+      local used = r.used or 0
+      local hit = (used > 0 or #(r.kept_shiny or {}) > 0) and 1 or 0
+      parts[#parts + 1] = string.format("%s|%s|%d|%d|%s", r.name, r.nat, used, hit, rsv_ext(r))
     end
     local okf, f = pcall(io.open, RSV_PATH, "w")
     if okf and f then
@@ -793,13 +811,33 @@ function M.init(api)
         if not nat then
           return nil
         end
+        local w = bc.weight
+        local base = bc.base_conf_id
+        local sz = ""
+        if w and w > 0 and base then
+          pcall(function()
+            local c = _G.DataConfigManager and _G.DataConfigManager.GetPetbaseConf
+                and _G.DataConfigManager:GetPetbaseConf(base)
+            local lo, hi = c and c.weight_low, c and c.weight_high
+            if lo and hi and hi > lo and w >= lo and w <= hi then
+              -- 整克阈值与《精灵图鉴体型标准.csv》一致:
+              -- 大块头 >= ceil(lo+(hi-lo)*98/100), 小不点 <= floor(lo+(hi-lo)*2/100)
+              if (w - lo) * 100 >= (hi - lo) * 98 then
+                sz = "b"
+              elseif (w - lo) * 100 <= (hi - lo) * 2 then
+                sz = "s"
+              end
+            end
+          end)
+        end
         return {
           nat = nat,
           txt = nature_text(nat),
-          base = bc.base_conf_id,
+          base = base,
           lv = bc.level,
-          w = bc.weight,
-          vc = bc.voice
+          w = w,
+          vc = bc.voice,
+          sz = sz
         }
       end)
       if ok and r then
@@ -1374,7 +1412,7 @@ function M.init(api)
     click_dialog_ok()
   end
   
-  local function rule_fit(r, name, nat_txt, w_kg, vc, kind)
+  local function rule_fit(r, name, nat_txt, w_kg, vc, kind, sz)
     if r.tp ~= "" and not r.tp:find(kind or "", 1, true) then
       return false
     end
@@ -1384,26 +1422,47 @@ function M.init(api)
     if "" ~= r.nat and (not nat_txt or "" == nat_txt or not nat_txt:find(r.nat, 1, true)) then
       return false
     end
-    local wge, wle = r.wge or 0, r.wle or 0
-    if wge > 0 or wle > 0 then
+    local has_wt = (r.wge or 0) > 0 or (r.wle or 0) > 0
+    local has_bd = r.big or r.small
+    local has_sz = has_wt or has_bd
+    local has_v = "" ~= r.vc
+    local w_ok, v_ok = true, true
+    if has_wt then
       if not w_kg or not (w_kg > 0) then
-        return false
-      end
-      local hi_ok = wge > 0 and w_kg >= wge
-      local lo_ok = wle > 0 and w_kg <= wle
-      if not hi_ok and not lo_ok then
-        return false
+        w_ok = false
+      else
+        -- 旧数值段同一规则内>=/<=为"或"(大块头 或 小不点), 与上游修复一致
+        local wge, wle = r.wge or 0, r.wle or 0
+        local hi_ok = wge > 0 and w_kg >= wge
+        local lo_ok = wle > 0 and w_kg <= wle
+        if not hi_ok and not lo_ok then
+          w_ok = false
+        end
       end
     end
-    if "" ~= r.vc and (not vc or (not r.vc:find("h", 1, true) or not (vc >= 96)) and (not r.vc:find("l", 1, true) or not (vc <= -96))) then
+    if has_bd then
+      local hit_b = (r.big and sz == "b") or (r.small and sz == "s")
+      if not hit_b then
+        w_ok = false
+      end
+    end
+    if has_v then
+      local vh = vc and r.vc:find("h", 1, true) and vc >= 96
+      local vl = vc and r.vc:find("l", 1, true) and vc <= -96
+      v_ok = (vh or vl) and true or false
+    end
+    if r.or_ws and has_sz and has_v then
+      return w_ok or v_ok
+    end
+    if not w_ok or not v_ok then
       return false
     end
     return true
   end
   
-  local function reserve_take(name, nat_txt, w_kg, vc, kind)
+  local function reserve_take(name, nat_txt, w_kg, vc, kind, sz)
     for _, r in ipairs(RESERVE) do
-      if (r.used or 0) < r.cnt and rule_fit(r, name, nat_txt, w_kg, vc, kind) then
+      if rule_fit(r, name, nat_txt, w_kg, vc, kind, sz) then
         r.used = (r.used or 0) + 1
         return true, r
       end
@@ -1411,20 +1470,16 @@ function M.init(api)
     return false
   end
   
-  local function reserve_shiny_match(name, nat_txt, w_kg, vc, kind)
-    local matched = false
+  local function reserve_shiny_match(name, nat_txt, w_kg, vc, kind, sz)
     for _, r in ipairs(RESERVE) do
-      if rule_fit(r, name, nat_txt, w_kg, vc, kind) then
-        matched = true
+      if rule_fit(r, name, nat_txt, w_kg, vc, kind, sz) then
         if #(r.kept_norm or {}) > 0 then
           return "up", r
         end
-        if (r.used or 0) < r.cnt then
-          return "keep", r
-        end
+        return "keep", r
       end
     end
-    return matched and "flee" or nil
+    return nil
   end
   
   local function act_phase(act, tag)
@@ -1456,9 +1511,9 @@ function M.init(api)
       local w_kg = (en and en.w or 0) / 1000
       if 1 == CFG.reserve_on then
         if f.shiny then
-          local m, r = reserve_shiny_match(enemy_name(), en and en.txt, w_kg, en and en.vc, kind)
+          local m, r = reserve_shiny_match(enemy_name(), en and en.txt, w_kg, en and en.vc, kind, en and en.sz)
           if "up" == m or "keep" == m then
-            ST.reserve_hit_txt = string.format("%s\194\183%s %d/%d", r.name ~= "" and r.name or "\228\187\187\230\132\143\229\144\141", "" ~= r.nat and r.nat or "\228\187\187\230\132\143\230\128\167\230\160\188", (r.used or 0) + 1, r.cnt)
+            ST.reserve_hit_txt = string.format("%s·%s 已预留%d", r.name ~= "" and r.name or "任意名", "" ~= r.nat and r.nat or "任意性格", (r.used or 0) + 1)
             ST.reserve_hit_rule = r
             ST.reserve_hit_up = "up" == m
             return "FLEE"
@@ -1473,9 +1528,9 @@ function M.init(api)
           if not f.fantastic and not f.nightmare then
             return "KILL"
           end
-          local hit, r = reserve_take(enemy_name(), en and en.txt, w_kg, en and en.vc, kind)
+          local hit, r = reserve_take(enemy_name(), en and en.txt, w_kg, en and en.vc, kind, en and en.sz)
           if hit then
-            ST.reserve_hit_txt = string.format("%s\194\183%s %d/%d", r.name ~= "" and r.name or "\228\187\187\230\132\143\229\144\141", "" ~= r.nat and r.nat or "\228\187\187\230\132\143\230\128\167\230\160\188", r.used, r.cnt)
+            ST.reserve_hit_txt = string.format("%s·%s 已预留%d", r.name ~= "" and r.name or "任意名", "" ~= r.nat and r.nat or "任意性格", r.used)
             ST.act_tag = f.fantastic and "\229\165\135\229\188\130" or "\230\177\161\230\159\147"
             return "FLEE"
           end
@@ -2564,11 +2619,11 @@ function M.init(api)
               local en = enemy_nature()
               local w_kg = (en and en.w or 0) / 1000
               local kind = ST.flags and ST.flags.mixblood and "h" or "p"
-              local rhit, r = reserve_take(enemy_name(), en and en.txt, w_kg, en and en.vc, kind)
+              local rhit, r = reserve_take(enemy_name(), en and en.txt, w_kg, en and en.vc, kind, en and en.sz)
               if rhit then
                 hit = true
                 rres = r
-                tok = string.format("\233\162\132\231\149\153:%s\194\183%s %d/%d", r.name ~= "" and r.name or "\228\187\187\230\132\143\229\144\141", "" ~= r.nat and r.nat or "\228\187\187\230\132\143\230\128\167\230\160\188", r.used, r.cnt)
+                tok = string.format("预留:%s·%s 已预留%d", r.name ~= "" and r.name or "任意名", "" ~= r.nat and r.nat or "任意性格", r.used)
                 ST.reserve_n = (ST.reserve_n or 0) + 1
               end
             elseif not forced_kill then

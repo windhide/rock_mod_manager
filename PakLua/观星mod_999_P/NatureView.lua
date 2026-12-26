@@ -18,8 +18,9 @@
 --        MutationDiffType实证1→32/2→4/4→128) 或 blood_id==23(PBT_NIGHTMARE);
 --   混乱=mt bit2且非污染(PetUtils.CheckIsCHAOS=2|4|32, 纯混乱仅bit2);
 --   奇异=blood_id==24(PBT_FANTASTIC);
---   牌子=官方NRCLuaStateInit同式: 体重百分位 floor((w-lo)/(hi-lo)*100+0.5)
---        ≥98=大块头 / ≤2=小不点(lo/hi=GetPetbaseConf(base).weight_low/high);
+--   牌子=以《精灵图鉴体型标准.csv》整克有效阈值为准(体重区间 2%/98%):
+--        小不点=w<=小不点有效上限g(2%线取整克) / 大块头=w>=大块头有效下限g(98%线取整克);
+--        lo/hi=GetPetbaseConf(base).weight_low/high(均按g整数运算, 与CSV整克阈值一致);
 --        声音≥96=婉转声 / ≤-96=粗嗓门(个体音调RTPC原始值).
 local M = {}
 
@@ -200,14 +201,12 @@ function M.init(api)
               local c = _G.DataConfigManager and _G.DataConfigManager.GetPetbaseConf
                   and _G.DataConfigManager:GetPetbaseConf(base)
               local lo, hi = c and c.weight_low, c and c.weight_high
-              if lo and hi and hi > lo then
-                local pct = math.floor((w - lo) / (hi - lo) * 100 + 0.5)
-                if pct >= 0 and pct <= 100 then  -- 越界=占位/异常体重, 绝不出牌子
-                  if pct >= 98 then
-                    marks[#marks + 1] = "huge"
-                  elseif pct <= 2 then
-                    marks[#marks + 1] = "mini"
-                  end
+              if lo and hi and hi > lo and w >= lo and w <= hi then
+                -- 整克阈值: 小不点<=floor(lo+(hi-lo)*2/100), 大块头>=ceil(lo+(hi-lo)*98/100)
+                if (w - lo) * 100 >= (hi - lo) * 98 then
+                  marks[#marks + 1] = "huge"
+                elseif (w - lo) * 100 <= (hi - lo) * 2 then
+                  marks[#marks + 1] = "mini"
                 end
               end
             end)
