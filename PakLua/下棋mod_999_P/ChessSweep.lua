@@ -21,6 +21,7 @@ function M.init(api)
     act_qs = "catch",
     act_wr = "catch",
     act_ys = "catch",
+    act_pt = "catch",
     act_normal = "kill",
     sweep_kinds = "酸涩,奇妙,美好",
     engage_delay = 0.6,
@@ -456,19 +457,23 @@ function M.init(api)
         return
       end
       for _, pf in ipairs(infos) do
-        if pf.dice_shield_break then
-          local d = pf.dice_shield_break
-          ST.flags = {
-            shiny = d.is_shiny == true,
-            fantastic = true == d.is_fantastic,
-            nightmare = true == d.is_nightmare,
-            mixblood = true == d.is_mixblood,
-            ok = true,
-            old_base = d.old_base_conf_id,
-            base = d.base_conf_id
-          }
-          ST.flags_late = true -- [S7.7] 事件已落flags; 若pawn兜底已抢先分类, step_battle复判
-          beacon(string.format("CS \229\163\179\231\160\180!(\229\140\133\233\146\169\229\173\144) type=%s shiny=%s fantastic=%s nightmare=%s mix=%s old=%s->%s", tostring(pf.type), tostring(d.is_shiny), tostring(d.is_fantastic), tostring(d.is_nightmare), tostring(d.is_mixblood), tostring(d.old_base_conf_id), tostring(d.base_conf_id)), true)
+        for pk, d in pairs(pf) do
+          -- S6云朵: child_dream_shield_break 与 dice_shield_break 字段同构; 兼容其他 *shield_break
+          if type(d) == "table" and (pk == "dice_shield_break" or pk == "child_dream_shield_break"
+              or (type(pk) == "string" and pk:find("shield_break", 1, true) and d.is_shiny ~= nil)) then
+            ST.flags = {
+              shiny = d.is_shiny == true,
+              fantastic = true == d.is_fantastic,
+              nightmare = true == d.is_nightmare,
+              mixblood = true == d.is_mixblood,
+              ok = true,
+              old_base = d.old_base_conf_id,
+              base = d.base_conf_id,
+              src = pk
+            }
+            ST.flags_late = true -- 事件已落flags; 若pawn兜底已抢先分类, step_battle复判
+            beacon(string.format("CS 壳破!(%s) shiny=%s fantastic=%s nightmare=%s mix=%s old=%s->%s", tostring(pk), tostring(d.is_shiny), tostring(d.is_fantastic), tostring(d.is_nightmare), tostring(d.is_mixblood), tostring(d.old_base_conf_id), tostring(d.base_conf_id)), true)
+          end
         end
       end
     end)
@@ -528,7 +533,16 @@ function M.init(api)
         local _, info = pcall(function()
           return performNode:GetInfo()
         end)
-        local d = info and info.dice_shield_break
+        local d, pk = nil, nil
+        if type(info) == "table" then
+          for k, v in pairs(info) do
+            if type(v) == "table" and (k == "dice_shield_break" or k == "child_dream_shield_break"
+                or (type(k) == "string" and k:find("shield_break", 1, true) and v.is_shiny ~= nil)) then
+              d, pk = v, k
+              break
+            end
+          end
+        end
         if d then
           ST.flags = {
             shiny = d.is_shiny == true,
@@ -537,10 +551,11 @@ function M.init(api)
             mixblood = true == d.is_mixblood,
             ok = true,
             old_base = d.old_base_conf_id,
-            base = d.base_conf_id
+            base = d.base_conf_id,
+            src = pk
           }
-          ST.flags_late = true -- [S7.7] 事件已落flags; 若pawn兜底已抢先分类, step_battle复判
-          beacon(string.format("CS \229\163\179\231\160\180!(\231\177\187\233\146\169\229\173\144) shiny=%s fantastic=%s nightmare=%s mix=%s old=%s->%s", tostring(d.is_shiny), tostring(d.is_fantastic), tostring(d.is_nightmare), tostring(d.is_mixblood), tostring(d.old_base_conf_id), tostring(d.base_conf_id)), true)
+          ST.flags_late = true -- 事件已落flags; 若pawn兜底已抢先分类, step_battle复判
+          beacon(string.format("CS 壳破!(%s) shiny=%s fantastic=%s nightmare=%s mix=%s old=%s->%s", tostring(pk), tostring(d.is_shiny), tostring(d.is_fantastic), tostring(d.is_nightmare), tostring(d.is_mixblood), tostring(d.old_base_conf_id), tostring(d.base_conf_id)), true)
         end
       end)
       return orig(self, performNode, ...)
@@ -2325,17 +2340,35 @@ function M.init(api)
           if not takeover and not direct_kill then
             if hit then
               ST.bphase = "CATCH"
-              beacon("CS \230\128\167\230\160\188\229\145\189\228\184\173\230\156\170\231\149\153\229\156\186 \226\134\146 \231\133\167\229\184\184\230\141\159\230\141\137", true)
+              beacon("CS 性格命中未留场 → 正常捕捉", true)
             else
-              -- [S6] 普通记忆精灵默认捕捉 (act_normal=catch), 配 kill 恢复旧打死行为
-              local na = tostring(CFG.act_normal or "catch"):lower()
-              if na:sub(1, 1) == "k" then
-                beacon("CS \230\151\160\232\189\172\230\141\162\228\186\139\228\187\182 \226\134\146 \230\137\147\230\173\187", true)
-              else
+              -- 普通/混血精灵动作 (act_pt): catch=捕捉 kill=打死 flee=退出战斗
+              local act_pt = tostring(CFG.act_pt or "catch"):lower()
+              local ff = ST.flags or {}
+              local is_plain = not (ff.shiny or ff.fantastic or ff.nightmare or ff.mixblood)
+              if "catch" == act_pt then
                 ST.bphase = "CATCH"
                 local cd = tonumber(CFG.catch_delay) or 1.2
                 ST.catch_next = os.clock() + wait(cd, cd * 0.3)
-                beacon("CS 无预留/性格命中 → 捕捉(普通)", true)
+                beacon("CS 普通(含混血) 动作=捕捉 → 扔球捕捉", true)
+              elseif "flee" == act_pt then
+                local actor = actor_of(ST.target)
+                ST.skipped[actor] = "fled"
+                ST.flee_direct = true
+                ST.act_tag = "普通"
+                ST.bphase = "FLEE"
+                beacon("CS 普通(含混血) 动作=退出战斗 → 逃跑", true)
+              elseif "kill" == act_pt then
+                ST.bphase = "KILL"
+                beacon("CS 普通(含混血) 动作=打死 → 继续攻击", true)
+              elseif is_plain or ff.mixblood then
+                ST.bphase = "CATCH"
+                local cd = tonumber(CFG.catch_delay) or 1.2
+                ST.catch_next = os.clock() + wait(cd, cd * 0.3)
+                beacon("CS 普通(含混血) → 直接扔球捕捉", true)
+              else
+                ST.bphase = "KILL"
+                beacon("CS 特殊形态 → 继续攻击", true)
               end
             end
           end

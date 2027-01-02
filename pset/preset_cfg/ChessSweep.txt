@@ -80,3 +80,5 @@ nature_skip_n=1
 reserve_on=1
 reserve=咬咬小子,固执,1;热团团,固执,1
 dice_gate_grace=3
+# 普通(含混血)精灵动作: catch=捕捉 kill=打死 flee=退出战斗(缺行=捕捉)
+act_pt=catch

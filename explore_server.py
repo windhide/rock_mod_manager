@@ -4381,6 +4381,8 @@ function renderChess(e){
        <button class="mini" id="ball_clear">清空</button></div>
    </div>
    <div class="card"><h4>破壳特殊形态动作</h4>
+     <div class="frow"><label class="gl" style="color:#9ad0ff;font-weight:700">普通精灵(含混血)</label>
+       <span class="ctl">${seg('c_apt',ACT_SEG,k.act_pt||'catch')}</span></div>
      <div class="frow"><label class="gl" style="color:#4dd0e1;font-weight:700">奇异精灵</label>
        <span class="ctl">${seg('c_aqs',ACT_SEG,k.act_qs||'catch')}</span></div>
      <div class="frow"><label class="gl" style="color:#b48cff;font-weight:700">污染精灵</label>
@@ -4679,6 +4681,7 @@ async function saveChess(){
     reserve_on:$('c_ron').checked?'1':'0',
     reserve:rules.join(';'),
     act_qs:segv('c_aqs'), act_wr:segv('c_awr'), act_ys:segv('c_ays'),
+    act_pt:segv('c_apt'),
     sweep_kinds:sweepKindsSel.join(','),
     engage_to:$('c_engageto').value.trim(), battle_to:$('c_battleto').value.trim(),
     engage_delay:$('c_edelay').value.trim(),
@@ -4686,7 +4689,7 @@ async function saveChess(){
   };
   const defOf={balls:'',nature_hit:'',
     nature_act:'skip',nature_skip_n:'',reserve_on:'0',reserve:'',
-    act_qs:'catch',act_wr:'catch',act_ys:'catch',
+    act_qs:'catch',act_wr:'catch',act_ys:'catch',act_pt:'catch',
     sweep_kinds:'酸涩,奇妙,美好',
     engage_to:'',battle_to:'',
     engage_delay:DEF.engage_delay,catch_delay:DEF.catch_delay};
@@ -4774,7 +4777,7 @@ let bagData=null, bagBox='bag', bagSel=new Set(), bagResId=null, bagTimer=null, 
 let owlData=null;
 let bpGids=new Set(); /* PVP预设编队宠(tt≠1的team; BIG_WORLD编队不拦放生, 官方GetIsInPvpOrPveTeamByGid排除tt=1) */
 let bpOpen={}; /* 队伍1/2/3展开态(按team下标, 11-25用户指令: 战斗预设拆三pill) */
-let autoBoxSel=new Set(), autoRules=null, autoBusy=false; /* ⚡弹窗: 已选盒子/容量规则(auto_rules.json)/打包放生中 */
+let autoBoxSel=new Set(), autoRules=null, autoBusy=false, autoVprot=true, autoVprotDD=true; /* ⚡弹窗: 已选盒子/容量规则(auto_rules.json)/打包放生中 */
 const FBC={'异色':'fb1','炫彩':'fb2','奇异':'fb3','污染':'fb4','混乱':'fb5','琉璃':'fb6'};
 /* 伴侣标=游戏收藏槽(Enum.PetPartnerMarkType, 11-25用户定界: 显示收藏种类而非"伴侣") */
 const MARKCN={1:'果实',2:'出游',3:'骑乘',4:'家园',5:'生命',6:'物攻',7:'魔攻',8:'物防',9:'状态',
@@ -5212,6 +5215,7 @@ async function openAutoDialog(){
     try{
       const r=await fetch('/bag/auto'+cuq('?')); const j=await r.json();
       autoRules=Array.isArray(j.rules)?j.rules:[];
+      autoVprot=j.vprot!==false; autoVprotDD=j.vprot_dd!==false;
     }catch(e){ autoRules=[]; }
   }
   renderAutoDialog();
@@ -5248,6 +5252,10 @@ function renderAutoDialog(){
     '<button class="mini" id="abnone">清空</button> '+
     '<button class="hbtn" id="abgo"'+(autoBusy?' disabled':'')+'>'+(!autoBoxSel.size?'放生已选盒子':'放生已选盒子('+autoBoxSel.size+'盒)')+'</button></div>'+
     '<div class="rcset" style="margin-top:8px"><div class="rt">容量自动放生规则(选中盒子合并算总容量占比: N盒×30格, 达区间触发; 游戏内执行, 网页关了也生效; 锁盒不可选; 不弹奖励窗)</div>'+
+    '<div style="display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 4px;font-size:12px">'+
+      '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:#cfe0f5" title="声音为±100的精灵不自动放生"><input type="checkbox" id="arvp"'+(autoVprot?' checked':'')+'>保留声音极值</label>'+
+      '<label style="display:flex;align-items:center;gap:5px;cursor:pointer;color:#cfe0f5" title="保留声音极值时，性格加物防或魔防的仍照常放生"><input type="checkbox" id="arvpdd"'+(autoVprotDD?' checked':'')+'>双防除外</label>'+
+    '</div>'+
     '<div id="arlist">'+rs+'</div>'+
     '<div class="arule"><span'+(sellab?'':' class="note"')+'>'+(sellab?('已选 '+sellab):'先在上面点选盒子')+'</span>'+
     '<span style="display:flex;align-items:center;gap:6px;flex:none">容量'+
@@ -5268,6 +5276,8 @@ function renderAutoDialog(){
   ab.querySelectorAll('[data-rdel]').forEach(el=>el.onclick=()=>{
     autoRules.splice(+el.dataset.rdel,1); saveAutoRules();
   });
+  $('arvp').onchange=()=>{ autoVprot=$('arvp').checked; saveAutoRules(); };
+  $('arvpdd').onchange=()=>{ autoVprotDD=$('arvpdd').checked; saveAutoRules(); };
   $('aball').onclick=()=>{ bs.forEach(b=>{ if(+b.lock!==1) autoBoxSel.add(String(b.id)); }); renderAutoDialog(); };
   $('abnone').onclick=()=>{ autoBoxSel.clear(); renderAutoDialog(); };
   $('abgo').onclick=()=>boxRelease();
@@ -5284,10 +5294,12 @@ function renderAutoDialog(){
 async function saveAutoRules(){
   try{
     const r=await fetch('/bag/auto',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify(Object.assign({rules:autoRules}, cfgUid()?{uid:cfgUid()}:{}))});
+      body:JSON.stringify(Object.assign({rules:autoRules, vprot:autoVprot, vprot_dd:autoVprotDD}, cfgUid()?{uid:cfgUid()}:{}))});
     const j=await r.json();
     if(j.err){ dfoot('规则保存失败: '+j.err); return; }
     if(Array.isArray(j.rules)) autoRules=j.rules;
+    if(typeof j.vprot==='boolean') autoVprot=j.vprot;
+    if(typeof j.vprot_dd==='boolean') autoVprotDD=j.vprot_dd;
     dfoot('自动放生规则已保存(游戏内10s内生效)');
     renderAutoDialog();
   }catch(e){ dfoot('规则保存失败: '+e); }
@@ -6379,7 +6391,7 @@ SCHEMA_KEYS = {
                        "nature_hit", "nature_act", "nature_skip_n", "engage_to",
                        "battle_to", "dice_gate_grace", "engage_delay",
                        "mutate_delay", "catch_delay",
-                       "reserve_on", "reserve", "act_qs", "act_wr", "act_ys",
+                       "reserve_on", "reserve", "act_qs", "act_wr", "act_ys", "act_pt",
                        "act_normal", "sweep_kinds"},
     "FlowerSweep.txt": {"escape_shiny", "max_catch", "pace"},
     "UidText.txt": {"uid_text"},
@@ -7574,16 +7586,37 @@ class H(BaseHTTPRequestHandler):
                 self._json({"err": "规则无效(盒子1-300, 到≥从, 容量1≤低≤高≤100, 最多30条)"}, 400)
                 return
             en = False
+            vprot = True
+            vprot_dd = True
             try:
                 with open(F_BAGAUTO, "r", encoding="utf-8") as f:
-                    en = json.load(f).get("en", False)
+                    cur = json.load(f)
+                if isinstance(cur, dict):
+                    if isinstance(cur.get("en"), bool):
+                        en = cur["en"]
+                    if isinstance(cur.get("vprot"), bool):
+                        vprot = cur["vprot"]
+                    if isinstance(cur.get("vprot_dd"), bool):
+                        vprot_dd = cur["vprot_dd"]
             except (OSError, ValueError):
                 pass
             if not isinstance(en, bool):
                 en = False
+
+            def _bool_opt(x, dflt):
+                if isinstance(x, bool):
+                    return x
+                if isinstance(x, (int, float)):
+                    return bool(x)
+                if isinstance(x, str):
+                    return x.strip().lower() in ("1", "true", "yes", "on")
+                return dflt
+            vprot = _bool_opt(d.get("vprot"), vprot)
+            vprot_dd = _bool_opt(d.get("vprot_dd"), vprot_dd)
             try:
                 with open(F_BAGAUTO, "w", encoding="utf-8") as f:
-                    json.dump({"en": en, "rules": out}, f, ensure_ascii=False)
+                    json.dump({"en": en, "rules": out, "vprot": vprot, "vprot_dd": vprot_dd},
+                              f, ensure_ascii=False)
             except OSError as e:
                 self._json({"err": str(e)}, 400)
                 if vuid:
@@ -7591,7 +7624,7 @@ class H(BaseHTTPRequestHandler):
                 return
             if vuid:
                 _pop_root()
-            self._json({"rules": out})
+            self._json({"rules": out, "vprot": vprot, "vprot_dd": vprot_dd})
         elif p == "/bag/autoen":  # 容量自动放生总开关(dock栏预留状态右边⚡; Lua每10s读)
             d = self._body() or {}
             en = bool(d.get("en"))
@@ -7605,6 +7638,10 @@ class H(BaseHTTPRequestHandler):
                 cur = {}
             if not isinstance(cur.get("rules"), list):
                 cur["rules"] = []
+            if not isinstance(cur.get("vprot"), bool):
+                cur["vprot"] = True
+            if not isinstance(cur.get("vprot_dd"), bool):
+                cur["vprot_dd"] = True
             cur["en"] = en
             try:
                 with open(F_BAGAUTO, "w", encoding="utf-8") as f:

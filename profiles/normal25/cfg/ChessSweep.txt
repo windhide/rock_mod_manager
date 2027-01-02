@@ -84,3 +84,5 @@ act_wr=kill
 act_ys=flee
 sweep_kinds=美好
 act_qs=kill
+# 普通(含混血)精灵动作: catch=捕捉 kill=打死 flee=退出战斗(缺行=捕捉)
+act_pt=catch
