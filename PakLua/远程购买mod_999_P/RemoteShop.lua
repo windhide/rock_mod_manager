@@ -164,8 +164,14 @@ function M.init(api)
       return
     end
     local d = load_cfg()
-    if d.token ~= "" and d.token ~= last_token then
-      last_token = d.token
+    local tok = tostring(d.token or "")
+    if last_token == nil then
+      last_token = tok  -- 首次读只记基线, 不触发(避免启动/装mod即按旧token自动下单)
+    elseif tok ~= last_token then
+      last_token = tok
+      if tok == "" then
+        return  -- 清空token不触发购买
+      end
       local ballId = tonumber(d.ball)
       local num = tonumber(d.num)
       if not num or num < 1 then
