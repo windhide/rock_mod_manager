@@ -337,7 +337,8 @@ function M.init(api)
             cf = cf,
             gv = gv_of(pd),
             sk = skills_of(pd),
-            loc = loc[g] or "bag"
+            loc = loc[g] or "bag",
+            voice = tonumber(pd.voice) or 0
           }
         end
       end
@@ -410,6 +411,23 @@ function M.init(api)
     end
   end
   
+  local function consume_cmd(id)
+    -- 处理完的放生指令清掉, 防游戏重开/mod重载后把旧指令当新指令再判过期
+    pcall(function()
+      local okf, f = pcall(io.open, CMD_PATH(), "r")
+      if okf and f then
+        local s = f:read("*a") or ""
+        f:close()
+        if "" ~= s then
+          local okd, d = pcall(rapidjson.decode, s)
+          if okd and type(d) == "table" and tostring(d.id) == tostring(id) then
+            os.remove(CMD_PATH())
+          end
+        end
+      end
+    end)
+  end
+  
   local SUPPRESS_CMD
   local suppress_arm = false
   local suppress_fire = false
@@ -463,6 +481,8 @@ function M.init(api)
   local auto_sig
   local auto_rules = {}
   local auto_on = false
+  local auto_vprot = true      -- 保留声音极值(声音±100不自动放生, 默认开)
+  local auto_vprot_dd = true   -- 双防性格(物防/魔防互换)的声音极值不留(默认开)
   local auto_q
   local auto_next_at = 0
   local PFT_CUR_PAGE_QUICK = 4
@@ -545,9 +565,20 @@ function M.init(api)
     end
     auto_sig = s
     auto_rules = {}
+    local function bool_opt(v, dflt)
+      if v == false or v == 0 or v == "0" or v == "false" then
+        return false
+      end
+      if v == true or v == 1 or v == "1" or v == "true" then
+        return true
+      end
+      return dflt
+    end
     local okd, data = pcall(rapidjson.decode, s)
     if okd and type(data) == "table" then
       auto_on = data.en == true
+      auto_vprot = bool_opt(data.vprot, true)
+      auto_vprot_dd = bool_opt(data.vprot_dd, true)
       if "table" == type(data.rules) then
         for _, r in ipairs(data.rules) do
           local lo = tonumber(r.lo) or tonumber(r.pct) or 0
@@ -581,6 +612,42 @@ function M.init(api)
     log_line("AUTO \232\167\132\229\136\153\232\189\189\229\133\165: " .. #auto_rules .. "\230\157\161" .. (auto_on and "" or " (\230\128\187\229\188\128\229\133\179\229\133\179)"))
   end
   
+  -- 加防性格: 性格加项为 物防(82) 或 魔防(83), 不管减项是什么
+  local function is_double_def_nature(pd)
+    local nid = pd and pd.nature
+    if not nid then
+      return false
+    end
+    local ok, r = pcall(function()
+      local c = _G.DataConfigManager:GetNatureConf(nid)
+      if not c then
+        return false
+      end
+      local p = tonumber(c.positive_effect)
+      if p ~= nil then
+        return p == 82 or p == 83
+      end
+      local s = tostring(c.name or "") .. (ATTR_CN[tonumber(c.positive_effect)] or "")
+      return s:find("\231\137\169\233\152\178", 1, true) ~= nil or s:find("\233\173\148\233\152\178", 1, true) ~= nil
+    end)
+    return ok and r == true
+  end
+
+  -- 自动放生声音极值保护: vprot开 且 pd.voice为±100 才保护; vprot_dd开时加物防/魔防性格不保护(不留)
+  local function voice_protected(pd)
+    if not auto_vprot then
+      return false
+    end
+    local v = tonumber(pd and pd.voice)
+    if v == nil or not (v <= -100 or v >= 100) then
+      return false
+    end
+    if auto_vprot_dd and is_double_def_nature(pd) then
+      return false
+    end
+    return true
+  end
+
   local function auto_check(snap)
     if not auto_on or type(snap) ~= "table" or auto_q or 0 == #auto_rules then
       return
@@ -639,6 +706,9 @@ function M.init(api)
           if 0 ~= (tonumber(pd.partner_mark) or 0) then
             prot = true
           end
+          if not prot and voice_protected(pd) then
+            prot = true
+          end
           if not prot and 1 == can_free(pd, gid) then
             picked[#picked + 1] = gid
           end
@@ -687,7 +757,9 @@ function M.init(api)
         if 0 ~= (tonumber(pd.partner_mark) or 0) then
           prot = true
         end
-        if prot then
+        if voice_protected(pd) then
+          skip[#skip + 1] = gid .. ": \229\163\176\233\159\179\194\177100\228\191\157\230\138\164(mod\231\161\172\230\139\166)"
+        elseif prot then
           skip[#skip + 1] = gid .. ": \228\191\157\230\138\164(mod\231\161\172\230\139\166)"
         elseif locked[gid] then
           skip[#skip + 1] = gid .. ": \233\148\129\231\155\146\228\191\157\230\138\164(mod\231\161\172\230\139\166)"
@@ -738,6 +810,7 @@ function M.init(api)
         sent = jarr({}),
         skip = jarr({})
       })
+      consume_cmd(id)
       beacon("PB \230\148\190\231\148\159\230\140\135\228\187\164\229\183\178\232\191\135\230\156\159(>60s), \230\139\146\230\137\167\232\161\140(\233\152\178\230\184\184\230\136\143\233\135\141\229\188\128\229\144\142\230\151\167\230\140\135\228\187\164\231\170\129\230\148\190)", true)
       return
     end
@@ -816,6 +889,7 @@ function M.init(api)
       sent = jarr(sent),
       skip = jarr(skip)
     })
+    consume_cmd(id)
     local tag = "CMD#" .. id
     if #sent > 0 then
       log_line(tag .. (send_ok and " SENT " or " SEND_FAIL ") .. #sent .. "\229\143\170: " .. table.concat(sent_names, ", "))
