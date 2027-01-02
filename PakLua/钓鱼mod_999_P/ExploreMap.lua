@@ -368,7 +368,7 @@ local function write_pets()
             end
             if not is_enc then
               local encnm = sd and sd.base and sd.base.name
-              if type(encnm) == "string" and nil ~= encnm:find("冰淇淋", 1, true) then
+              if type(encnm) == "string" and (nil ~= encnm:find("冰淇淋", 1, true) or (nil ~= encnm:find("大奇遇", 1, true) and nil ~= encnm:find("门", 1, true))) then
                 is_enc = true
               end
             end
