@@ -169,7 +169,7 @@ def build(profile):
             print("(缺资源, 跳过): %s" % rel)
 
     print("内嵌档案: %s" % profile)
-    cmd = [sys.executable, "-m", "PyInstaller", "--onefile", "--windowed",
+    cmd = [sys.executable, "-m", "PyInstaller", "--onefile", "--windowed", "--uac-admin",
            "--name", EXE_NAME, "--icon", os.path.join(ROOT, "icon.ico"),
            "--distpath", DIST_DIR, "--workpath", BUILD_DIR, "--specpath", BUILD_DIR]
     for src, dst in data:

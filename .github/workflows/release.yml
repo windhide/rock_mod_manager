@@ -1,0 +1,141 @@
+name: Release
+
+# 推送 S6_v* tag = 自动构建打包并发布 Release; 也可在 Actions 页手动触发
+# 手动触发时自动按 explore_server.py 的 APP_VERSION 打 tag (版本号需先改好)
+on:
+  push:
+    tags:
+      - 'S6_v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    env:
+      PYTHONUTF8: "1"   # runner控制台非UTF-8, build.py中文输出会炸
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 需要完整历史: 取上一个 tag 生成更新日志
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Install deps
+        run: pip install -r requirements.txt
+
+      - name: Read version
+        id: ver
+        run: |
+          VER=$(sed -n 's/^APP_VERSION = "\([^"]*\)".*/\1/p' explore_server.py)
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          echo "APP_VERSION = $VER"
+
+      - name: Verify tag matches version
+        if: github.ref_type == 'tag'
+        run: |
+          TAG="${GITHUB_REF#refs/tags/}"
+          WANT="S6_v${{ steps.ver.outputs.ver }}"
+          if [ "$TAG" != "$WANT" ]; then
+            echo "!! tag ($TAG) 与 APP_VERSION ($WANT) 不一致 — 改完版本号再打 tag"
+            exit 1
+          fi
+
+      - name: Build exe
+        run: python build.py
+
+      - name: Package zip + sha256
+        env:
+          VER: ${{ steps.ver.outputs.ver }}
+        run: |
+          mkdir -p dist/release
+          cp dist/rock_mod_manager.exe README.md README.en.md LICENSE dist/release/
+          cd dist/release
+          ZIP="rock_mod_manager_v${VER}_windows_x64.zip"
+          python - "$ZIP" <<'PY'
+          import zipfile, sys
+          z = sys.argv[1]
+          with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as f:
+              for n in ('rock_mod_manager.exe', 'README.md', 'README.en.md', 'LICENSE'):
+                  f.write(n, n)
+          print('zip:', z)
+          PY
+          python - "$ZIP" <<'PY'
+          import hashlib, sys
+          lines = []
+          for n in (sys.argv[1], 'rock_mod_manager.exe'):
+              h = hashlib.sha256(open(n, 'rb').read()).hexdigest()
+              lines.append(n + '  ' + h)
+          open('SHA256.txt', 'w').write('\n'.join(lines) + '\n')
+          PY
+
+      - name: Generate release notes
+        env:
+          VER: ${{ steps.ver.outputs.ver }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="S6_v${VER}"
+          PREV=$(git tag --sort=-v:refname --list 'S6_v*' | grep -vx "$TAG" | head -1)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD"; fi
+          COMMITS=$(git log --pretty=format:"- %s" $RANGE | grep -v "^- Merge " | sort -u | head -40)
+          {
+            echo "⚠️ 非官方、未获授权。使用第三方 mod 可能违反游戏用户协议，可能导致封号；自动化类 mod 风险更高。下载或运行即表示你自行承担全部风险。"
+            echo "⚠️ Unofficial and unauthorized. Third-party mods may violate the game's ToS and can lead to account bans; automation mods carry higher risk. By downloading or running this you accept all risks yourself. Full text: [Risks & Disclaimer · 风险与免责声明](https://github.com/windhide/rock_mod_manager#风险与免责声明)"
+            echo
+            echo "# rock_mod_manager v${VER}"
+            echo
+            echo "**中文**"
+            echo
+            echo "### 更新内容"
+            echo
+            echo "$COMMITS"
+            echo
+            echo "### 安装"
+            echo
+            echo "1. 下载 \`rock_mod_manager_v${VER}_windows_x64.zip\` 解压（校验值见 \`SHA256.txt\`）"
+            echo "2. 双击 \`rock_mod_manager.exe\`，浏览器自动打开 \`http://127.0.0.1:8765\`，首次进入按提示选择游戏目录"
+            echo "3. dock「mod 管理」→ 点亮 mod → **重启游戏**"
+            echo
+            echo "---"
+            echo
+            echo "**English**"
+            echo
+            echo "### Install"
+            echo
+            echo "1. Download \`rock_mod_manager_v${VER}_windows_x64.zip\` below (see \`SHA256.txt\`)"
+            echo "2. Run \`rock_mod_manager.exe\`, the browser opens \`http://127.0.0.1:8765\`, pick your game folder on first visit"
+            echo "3. dock \"mod management\" → enable mods → **restart the game**"
+          } > body.md
+
+      - name: Manual run - create and push tag
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          TAG="S6_v${{ steps.ver.outputs.ver }}"
+          git config user.name "github-actions[bot]"
+          git config user.email "actions@github.com"
+          git tag -f "$TAG"
+          git push -f origin "$TAG"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.ver.outputs.ver }}
+        run: |
+          TAG="S6_v${VER}"
+          if [ -z "$TAG" ]; then TAG="${GITHUB_REF#refs/tags/}"; fi
+          gh release create "$TAG" "dist/release/rock_mod_manager_v${VER}_windows_x64.zip" \
+            --title "$TAG" --notes-file body.md \
+            || gh release upload "$TAG" "dist/release/rock_mod_manager_v${VER}_windows_x64.zip" --clobber
+          gh release view "$TAG" --json url,assets -q '.url + "  assets=" + ([.assets[].name] | join(","))'
